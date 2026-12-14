@@ -1,15 +1,18 @@
 from datetime import datetime
-from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field
 
-Category = Literal["CSS", "React", "Testing", "TypeScript", "Performance", "Career"]
+
+class AuthorRead(BaseModel):
+    id: int = Field(gt=0)
+    name: str
+    role: str
 
 
 class PostCreate(BaseModel):
     title: str = Field(min_length=3, max_length=120)
     body: str = Field(min_length=1)
-    category: Category
+    category: str = Field(min_length=1)
     author_id: int = Field(gt=0, validation_alias=AliasChoices("author_id", "authorId"))
     author_name: str | None = Field(
         default=None,
@@ -28,8 +31,22 @@ class PostRead(PostCreate):
         validation_alias=AliasChoices("created_at", "createdAt")
     )
 
+
 class PostPage(BaseModel):
-    items: list[PostRead]
-    total: int
-    page: int
-    page_size: int
+    posts: list[PostRead]
+    total: int = Field(ge=0)
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1)
+    total_pages: int = Field(ge=0)
+
+
+class ContentData(BaseModel):
+    authors: list[AuthorRead] = Field(validation_alias="Author")
+    categories: list[str] | list[list[str]] = Field(validation_alias="Category")
+    posts: list[PostRead]
+
+    @property
+    def category_names(self) -> list[str]:
+        if self.categories and isinstance(self.categories[0], list):
+            return self.categories[0]
+        return self.categories

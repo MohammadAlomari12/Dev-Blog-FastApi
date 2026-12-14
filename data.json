@@ -1,16 +1,36 @@
 {
-  "Category":
-  [
-    ["CSS", "React", "Testing", "TypeScript", "Performance", "Career"]
+  "Category": [
+    [
+      "CSS",
+      "React",
+      "Testing",
+      "TypeScript",
+      "Performance",
+      "Career"
+    ]
   ],
-  "Author":
-  [
-    
-    { "id":1, "name": "Emily Johnson", "role": "Frontend developer" },
-    { "id": 2, "name": "Michael Williams", "role": "Full-stack developer" },
-    { "id": 3, "name": "Sophia Brown", "role": "QA engineer" },
-    {"id": 4, "name": "James Davis", "role": "Tech lead" }
-     ],
+  "Author": [
+    {
+      "id": 1,
+      "name": "Emily Johnson",
+      "role": "Frontend developer"
+    },
+    {
+      "id": 2,
+      "name": "Michael Williams",
+      "role": "Full-stack developer"
+    },
+    {
+      "id": 3,
+      "name": "Sophia Brown",
+      "role": "QA engineer"
+    },
+    {
+      "id": 4,
+      "name": "James Davis",
+      "role": "Tech lead"
+    }
+  ],
   "posts": [
     {
       "id": 1,
@@ -191,6 +211,15 @@
       "authorId": 1,
       "coverImage": null,
       "createdAt": "2026-12-13T13:29:16.236728+00:00"
+    },
+    {
+      "id": 21,
+      "title": "Dev Blog integration test",
+      "body": "This post verifies successful creation and reading through the frontend API.",
+      "category": "Testing",
+      "authorId": 1,
+      "coverImage": null,
+      "createdAt": "2026-12-13T15:26:54.630737+00:00"
     }
   ]
 }
