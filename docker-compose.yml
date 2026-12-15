@@ -16,7 +16,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: uvicorn app.main:app --host ${APP_HOST} --port ${APP_PORT} --reload
+    command:
+      - /bin/sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host "$${APP_HOST}" --port "$${APP_PORT}" --reload
     networks:
       - devblog-network
     restart: unless-stopped
