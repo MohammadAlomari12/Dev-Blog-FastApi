@@ -22,6 +22,9 @@ dist/
 *.egg-info/
 *.log
 
+# Documentation
+*.md
+
 # Editor and OS files
 .idea/
 .vscode/
