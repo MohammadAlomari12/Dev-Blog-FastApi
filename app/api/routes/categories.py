@@ -11,3 +11,4 @@ def list_categories(
     controller: CategoriesController = Depends(get_categories_controller),
 ) -> list[str]:
     return controller.list_categories()
+

@@ -7,6 +7,9 @@ class AuthorRead(BaseModel):
     id: int = Field(gt=0)
     name: str
     role: str
+    post_count: int
+
+
 
 
 class PostCreate(BaseModel):
@@ -50,3 +53,4 @@ class ContentData(BaseModel):
         if self.categories and isinstance(self.categories[0], list):
             return self.categories[0]
         return self.categories
+

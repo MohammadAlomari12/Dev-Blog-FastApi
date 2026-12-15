@@ -13,6 +13,18 @@ class AuthorsService:
                 id=author.id,
                 name=author.name,
                 role=author.role,
+                post_count=post_count,
             )
-            for author in authors
+            for author, post_count in authors
         ]
+    def get_author_by_id(self, author_id: int) -> AuthorRead | None:
+        author = self._repository.get_author_by_id(author_id)
+        if author is None:
+            return None
+        author, post_count = author
+        return AuthorRead(
+            id=author.id,
+            name=author.name,
+            role=author.role,
+            post_count=post_count,
+        )

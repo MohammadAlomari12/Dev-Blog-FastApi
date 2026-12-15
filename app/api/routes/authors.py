@@ -12,3 +12,5 @@ def list_authors(
     controller: AuthorsController = Depends(get_authors_controller),
 ) -> list[AuthorRead]:
     return controller.list_authors()
+
+
