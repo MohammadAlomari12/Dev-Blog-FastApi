@@ -1,0 +1,67 @@
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.api.dependencies import get_db
+from app.infrastructure.database.base import Base
+from app.infrastructure.database.models import Author, Category
+from app.main import app
+
+
+class TestSettings(BaseSettings):
+    test_database_url: str
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+settings = TestSettings()
+engine = create_engine(settings.test_database_url)
+
+TestingSessionLocal = sessionmaker(
+    bind=engine,
+    class_=Session,
+    autoflush=False,
+    autocommit=False,
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def setup_database():
+    Base.metadata.create_all(bind=engine)
+    with TestingSessionLocal() as session:
+        session.add(Author(id=1, name="Test Author", role="Writer"))
+        session.add(Category(name="Test Category"))
+        session.commit()
+
+    yield
+
+    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
+
+
+@pytest.fixture
+def session():
+    db = TestingSessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.rollback()
+        db.close()
+
+
+@pytest.fixture
+def client(session):
+    def get_session_override():
+        yield session
+
+    app.dependency_overrides[get_db] = get_session_override
+
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
