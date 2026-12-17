@@ -41,14 +41,14 @@ services:
       - devblog-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Testing PostgreSQL
+  # Test PostgreSQL and pytest
   test-db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine3.21
     container_name: devblog-test-db
     profiles:
       - test
@@ -58,21 +58,43 @@ services:
       POSTGRES_USER: ${TEST_POSTGRES_USER}
       POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD}
       POSTGRES_DB: ${TEST_POSTGRES_DB}
+      DATABASE_URL: postgresql://${TEST_POSTGRES_USER}:${TEST_POSTGRES_PASSWORD}@127.0.0.1:5432/${TEST_POSTGRES_DB}
+      TEST_DATABASE_URL: postgresql://${TEST_POSTGRES_USER}:${TEST_POSTGRES_PASSWORD}@127.0.0.1:5432/${TEST_POSTGRES_DB}
+      COVERAGE_FILE: /tmp/.coverage
     ports:
-      - "${TEST_POSTGRES_PORT}:5432"
+      - "6000:5432"
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      - .:/app:ro
+    working_dir: /app
     networks:
       - devblog-network
     command:
       - /bin/sh
       - -c
-      - pytest -v --cov=app --cov-report=term-
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${TEST_POSTGRES_USER} -d ${TEST_POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - |
+        set -eu
+        apk add --no-cache python3 py3-pip
+        python3 -m venv /tmp/test-venv
+        /tmp/test-venv/bin/pip install --no-cache-dir -r requirements.txt
+        docker-entrypoint.sh postgres &
+        pg_pid=$$!
+        trap 'kill "$$pg_pid" 2>/dev/null || true; wait "$$pg_pid" 2>/dev/null || true' EXIT
+        ready=0
+        for attempt in $$(seq 1 60); do
+          if pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"; then
+            ready=1
+            break
+          fi
+          kill -0 "$$pg_pid"
+          sleep 1
+        done
+        if [ "$$ready" -ne 1 ]; then
+          echo "Test database did not become ready" >&2
+          exit 1
+        fi
+        /tmp/test-venv/bin/pytest -p no:cacheprovider -v --cov=app --cov-report=term
 
 networks:
   devblog-network:

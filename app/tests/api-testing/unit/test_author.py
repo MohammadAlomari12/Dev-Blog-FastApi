@@ -1,7 +1,4 @@
-import pytest
-from pydantic import ValidationError
-
-from app.schemas import AuthorRead
+from app.infrastructure.database.models import Post
 
 
 def test_get_all_authors(client):
@@ -30,6 +27,39 @@ def test_get_all_authors_have_valid_types(client):
         assert isinstance(author["role"], str)
         assert isinstance(author["post_count"], int)
         assert author["post_count"] >= 0
+
+
+def test_get_all_authors_returns_existing_author(client):
+    response = client.get("/authors")
+
+    assert response.status_code == 200
+
+    authors = response.json()
+    assert any(
+        author["id"] == 1
+        and author["name"] == "Test Author"
+        and author["role"] == "Writer"
+        for author in authors
+    )
+
+
+def test_get_all_authors_returns_author_post_count(client, session):
+    session.add(Post(title="Test Post", body="Test body", author_id=1))
+    session.flush()
+
+    response = client.get("/authors")
+
+    assert response.status_code == 200
+    author = next(author for author in response.json() if author["id"] == 1)
+    assert author["post_count"] == 1
+
+
+def test_get_all_authors_withNo_posts(client):
+    response = client.get("/authors")
+
+    assert response.status_code == 200
+    author = next(author for author in response.json() if author["id"] == 1)
+    assert author["post_count"] == 0
 
 
 def test_unknown_author_route_returns_404(client):

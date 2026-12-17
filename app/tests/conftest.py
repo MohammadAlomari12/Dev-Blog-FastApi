@@ -44,13 +44,16 @@ def setup_database():
 
 @pytest.fixture
 def session():
-    db = TestingSessionLocal()
+    connection = engine.connect()
+    transaction = connection.begin()
+    db = TestingSessionLocal(bind=connection, join_transaction_mode="create_savepoint")
 
     try:
         yield db
     finally:
-        db.rollback()
         db.close()
+        transaction.rollback()
+        connection.close()
 
 
 @pytest.fixture
