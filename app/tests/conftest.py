@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.dependencies import get_db
+from app.core.enums import AccountStatus, UserRole
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.models import Author, Category
 from app.main import app
@@ -32,7 +33,16 @@ TestingSessionLocal = sessionmaker(
 def setup_database():
     Base.metadata.create_all(bind=engine)
     with TestingSessionLocal() as session:
-        session.add(Author(id=1, name="Test Author", role="Writer"))
+        session.add(
+            Author(
+                id=1,
+                name="Test Author",
+                role=UserRole.AUTHOR,
+                username="test.author",
+                password_hash="not-a-real-hash",
+                status=AccountStatus.APPROVED,
+            )
+        )
         session.add(Category(name="Test Category"))
         session.commit()
 

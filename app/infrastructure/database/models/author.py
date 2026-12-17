@@ -1,8 +1,9 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import String
+from sqlalchemy import String, Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.enums import AccountStatus, UserRole
 from app.infrastructure.database.base import Base
 
 if TYPE_CHECKING:
@@ -14,9 +15,26 @@ class Author(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
-    role: Mapped[str] = mapped_column(String(150), nullable=False)
-    email: Mapped[str] = mapped_column(String(150), nullable=True, unique=True)
-
+    role: Mapped[UserRole] = mapped_column(
+        SQLEnum(
+            UserRole,
+            name="user_role",
+            values_callable=lambda enum: [item.value for item in enum],
+        ),
+        nullable=False,
+        default=UserRole.AUTHOR,
+    )
+    username: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)  # Store hashed password
+    status: Mapped[AccountStatus] = mapped_column(
+        SQLEnum(
+            AccountStatus,
+            name="account_status",
+            values_callable=lambda enum: [item.value for item in enum],
+        ),
+        nullable=False,
+        default=AccountStatus.PENDING,
+    )
     posts: Mapped[list["Post"]] = relationship(
         "Post",
         back_populates="author",

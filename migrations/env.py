@@ -7,7 +7,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from app.core.settings import settings
+from app.core.config import settings
 from app.infrastructure.database.base import Base
 from app.infrastructure.database import models  # noqa: F401
 

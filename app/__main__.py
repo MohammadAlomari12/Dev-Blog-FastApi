@@ -1,14 +1,13 @@
 import uvicorn
 
-from app.config import Settings
+from app.core.config import settings
 
 
 def main() -> None:
-    settings = Settings.from_environment()
     uvicorn.run(
         "app.main:app",
-        host=settings.host,
-        port=settings.port,
+        host=settings.app_host,
+        port=settings.app_port,
     )
 
 
