@@ -38,7 +38,7 @@ def test_get_all_authors_returns_existing_author(client):
     assert any(
         author["id"] == 1
         and author["name"] == "Test Author"
-        and author["role"] == "Writer"
+        and author["role"] == "author"
         for author in authors
     )
 

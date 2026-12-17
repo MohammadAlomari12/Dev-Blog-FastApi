@@ -12,7 +12,7 @@ class AuthorsService:
             AuthorRead(
                 id=author.id,
                 name=author.name,
-                role=author.role,
+                role=author.role.value,
                 post_count=post_count,
             )
             for author, post_count in authors
@@ -25,6 +25,6 @@ class AuthorsService:
         return AuthorRead(
             id=author.id,
             name=author.name,
-            role=author.role,
+            role=author.role.value,
             post_count=post_count,
         )

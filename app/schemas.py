@@ -54,3 +54,16 @@ class ContentData(BaseModel):
             return self.categories[0]
         return self.categories
 
+class UserRead(BaseModel):
+    id: int = Field(gt=0)
+    name: str
+    role: str
+    status: str
+    username: str
+
+class TokenRead(BaseModel):
+    access_token: str
+    token_type: str
+class loginRequest(BaseModel):
+    username: str
+    password: str

@@ -1,0 +1,35 @@
+from datetime import datetime, timedelta,timezone
+from jose import JWTError, jwt
+from pwdlib import PasswordHash
+from app.core.config import settings
+
+password_hasher = PasswordHash.recommended()
+
+def hash_password(password: str) -> str:
+    return password_hasher.hash(password)
+
+def verify_password(password: str, hashed_password: str) -> bool:
+    return password_hasher.verify(password, hashed_password)
+
+def create_access_token(
+        subject:str,
+        expire_delta:timedelta|None = None,
+        )->str:
+    expire=datetime.now(timezone.utc) + (
+        expire_delta or timedelta(
+            minutes=settings.access_token_expire_minutes
+        )
+    )
+    payload = {
+        "sub": subject,
+        "exp": expire
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+
+
+def decode_access_token(token: str) -> dict:
+    try:
+        return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+       
+    except JWTError:
+        raise ValueError("Invalid or expired access token")
