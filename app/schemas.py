@@ -1,6 +1,11 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field
+
+AccountType = Literal["user", "author"]
+AccountStatusValue = Literal["pending", "approved", "rejected", "deleted"]
+RegistrationRole = Literal["user", "author"]
 
 
 class AuthorRead(BaseModel):
@@ -16,12 +21,6 @@ class PostCreate(BaseModel):
     title: str = Field(min_length=3, max_length=120)
     body: str = Field(min_length=1)
     category: str = Field(min_length=1)
-    author_id: int = Field(gt=0, validation_alias=AliasChoices("author_id", "authorId"))
-    author_name: str | None = Field(
-        default=None,
-        validation_alias=AliasChoices("author_name", "authorName"),
-        serialization_alias="authorName",
-    )
     cover_image: str | None = Field(
         default=None,
         validation_alias=AliasChoices("cover_image", "coverImage"),
@@ -30,6 +29,14 @@ class PostCreate(BaseModel):
 
 class PostRead(PostCreate):
     id: int
+    author_id: int = Field(
+        gt=0,
+        validation_alias=AliasChoices("author_id", "authorId"),
+    )
+    author_name: str = Field(
+        validation_alias=AliasChoices("author_name", "authorName"),
+        serialization_alias="authorName",
+    )
     created_at: datetime = Field(
         validation_alias=AliasChoices("created_at", "createdAt")
     )
@@ -57,13 +64,30 @@ class ContentData(BaseModel):
 class UserRead(BaseModel):
     id: int = Field(gt=0)
     name: str
-    role: str
-    status: str
+    role: RegistrationRole
+    status: AccountStatusValue
     username: str
 
-class TokenRead(BaseModel):
-    access_token: str
-    token_type: str
-class loginRequest(BaseModel):
+
+class ModerationAccountRead(BaseModel):
+    account_type: AccountType
+    id: int = Field(gt=0)
+    username: str
+    display_name: str
+    status: AccountStatusValue
+
+
+class AccountCapabilities(BaseModel):
+    can_create_post: bool
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=30)
+    password: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=100)
+    role: RegistrationRole
+
+
+class LoginRequest(BaseModel):
     username: str
     password: str

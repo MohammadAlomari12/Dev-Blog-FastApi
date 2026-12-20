@@ -8,8 +8,6 @@ def make_post_payload(**overrides):
         "title": "Test Post",
         "body": "This is a test body.",
         "category": "Test Category",
-        "author_id": 1,
-        "author_name": "Test Author",
         "cover_image": "test_cover.jpg",
     }
     payload.update(overrides)
@@ -26,13 +24,13 @@ def test_create_post(client):
     assert data["title"] == payload["title"]
     assert data["body"] == payload["body"]
     assert data["category"] == payload["category"]
-    assert data["author_id"] == payload["author_id"]
-    assert data["authorName"] == payload["author_name"]
+    assert data["author_id"] == 1
+    assert data["authorName"] == "Test Author"
     assert data["cover_image"] == payload["cover_image"]
     assert datetime.fromisoformat(data["created_at"])
 
 
-@pytest.mark.parametrize("field", ["title", "body", "category", "author_id"])
+@pytest.mark.parametrize("field", ["title", "body", "category"])
 def test_create_post_withNo_required_field(client, field):
     payload = make_post_payload()
     payload.pop(field)
@@ -57,11 +55,6 @@ def test_create_post_withNo_required_field(client, field):
         ("category", ""),
         ("category", None),
         ("category", 123),
-        ("author_id", 0),
-        ("author_id", -1),
-        ("author_id", None),
-        ("author_id", "not-an-id"),
-        ("author_name", 123),
         ("cover_image", 123),
     ],
 )
@@ -94,21 +87,21 @@ def test_create_post_withUnknown_category(client):
     assert response.json()["detail"] == "Unknown category"
 
 
-def test_create_post_withUnknown_author_id(client):
+def test_create_post_ignores_submitted_author_id(client):
     response = client.post("/posts/", json=make_post_payload(author_id=999))
 
-    assert response.status_code == 422
-    assert response.json()["detail"] == "Unknown author ID"
+    assert response.status_code == 201
+    assert response.json()["author_id"] == 1
 
 
-def test_create_post_withMismatched_author_name(client):
+def test_create_post_ignores_submitted_author_name(client):
     response = client.post("/posts/", json=make_post_payload(author_name="Someone Else"))
 
-    assert response.status_code == 422
-    assert response.json()["detail"] == "authorName does not match authorId"
+    assert response.status_code == 201
+    assert response.json()["authorName"] == "Test Author"
 
 
-@pytest.mark.parametrize("field", ["author_name", "cover_image"])
+@pytest.mark.parametrize("field", ["cover_image"])
 def test_create_post_withNo_optional_field(client, field):
     payload = make_post_payload()
     payload.pop(field)
@@ -116,28 +109,20 @@ def test_create_post_withNo_optional_field(client, field):
     response = client.post("/posts/", json=payload)
 
     assert response.status_code == 201
-    if field == "author_name":
-        assert response.json()["authorName"] == "Test Author"
-    else:
-        assert response.json()["cover_image"] is None
+    assert response.json()["cover_image"] is None
 
 
-@pytest.mark.parametrize("field", ["author_name", "cover_image"])
+@pytest.mark.parametrize("field", ["cover_image"])
 def test_create_post_withNull_optional_field(client, field):
     response = client.post("/posts/", json=make_post_payload(**{field: None}))
 
     assert response.status_code == 201
-    if field == "author_name":
-        assert response.json()["authorName"] == "Test Author"
-    else:
-        assert response.json()["cover_image"] is None
+    assert response.json()["cover_image"] is None
 
 
 @pytest.mark.parametrize(
     "field,alias",
     [
-        ("author_id", "authorId"),
-        ("author_name", "authorName"),
         ("cover_image", "coverImage"),
     ],
 )
@@ -148,8 +133,7 @@ def test_create_post_with_camel_case_alias(client, field, alias):
     response = client.post("/posts/", json=payload)
 
     assert response.status_code == 201
-    response_field = "authorName" if field == "author_name" else field
-    assert response.json()[response_field] == payload[alias]
+    assert response.json()[field] == payload[alias]
 
 
 def test_get_all_posts(client):

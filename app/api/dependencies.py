@@ -4,18 +4,15 @@ from app.services.auth import AuthService
 from app.controllers.auth_controller import AuthController
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy import select
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from jose import JWTError, jwt
 
 from app.core.config import settings
-from app.core.enums import AccountStatus
+from app.core.security import ACCESS_TOKEN_COOKIE_NAME
 from app.infrastructure.database.session import SessionLocal
-from app.infrastructure.database.models import (
-    Author,
-)
+from app.infrastructure.database.models import Author, User
 from app.infrastructure.database.repositories.auth_repository import AuthRepository
 from app.infrastructure.database.repositories.post_repository import PostRepository
 from app.infrastructure.database.repositories.category_repository import CategoryRepository
@@ -43,19 +40,33 @@ def get_db():
         db.close()
 
 
+def get_auth_service(
+    db: Annotated[Session, Depends(get_db)],
+) -> AuthService:
+    return AuthService(AuthRepository(db))
+
+
 # --------------------------------------------------
 # Authentication dependency
 # --------------------------------------------------
 
-oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="/auth/login"
+bearer_scheme = HTTPBearer(auto_error=False)
+cookie_scheme = APIKeyCookie(
+    name=ACCESS_TOKEN_COOKIE_NAME,
+    scheme_name="AccessTokenCookie",
+    description="HttpOnly access_token cookie set by POST /auth/login.",
+    auto_error=False,
 )
 
 
-def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
-    db: Annotated[Session, Depends(get_db)],
-) -> Author:
+def get_current_account(
+    token: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    cookie_token: Annotated[str | None, Depends(cookie_scheme)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> User | Author:
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -63,35 +74,46 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
+    credential = token.credentials if token is not None else cookie_token
+    if credential is None:
+        raise credentials_exception
+
     try:
         payload = jwt.decode(
-            token,
+            credential,
             settings.secret_key,
             algorithms=[settings.algorithm],
         )
 
-        username: str | None = payload.get("sub")
+        username = payload.get("sub")
+        session_version = payload.get("session_version", 0)
 
-        if username is None:
+        if not isinstance(username, str) or not isinstance(session_version, int):
             raise credentials_exception
 
     except JWTError:
         raise credentials_exception
 
-    user = db.scalar(
-        select(Author).where(Author.username == username)
-    )
-
-    if user is None:
+    try:
+        return auth_service.get_approved_account(username, session_version)
+    except ValueError:
         raise credentials_exception
-
-    if user.status != AccountStatus.APPROVED:
+    except PermissionError as error:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Your account is not approved.",
-        )
+            detail=str(error),
+        ) from error
 
-    return user
+
+def get_current_author(
+    account: Annotated[User | Author, Depends(get_current_account)],
+) -> Author:
+    if not isinstance(account, Author):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="An approved Author account is required",
+        )
+    return account
 
 
 # --------------------------------------------------
@@ -112,13 +134,9 @@ def get_posts_controller(
     return PostsController(service)
 
 def get_auth_controller(
-        db: Annotated[Session, Depends(get_db)],
-):
-    repository = AuthRepository(db)
-
-    service = AuthService(repository)
-
-    return AuthController(service)
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> AuthController:
+    return AuthController(auth_service)
 
 def get_authors_controller(
     db: Annotated[Session, Depends(get_db)],

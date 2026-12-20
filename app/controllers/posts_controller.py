@@ -1,7 +1,6 @@
 from fastapi import HTTPException
 
 from app.exceptions import (
-    AuthorNameMismatchError,
     PostNotFoundError,
     UnknownAuthorError,
     UnknownCategoryError,
@@ -36,9 +35,9 @@ class PostsController:
             page, page_size, q=q, category=category, author_id=author_id
         )
 
-    def create_post(self, post: PostCreate) -> PostRead:
+    def create_post(self, post: PostCreate, author_id: int) -> PostRead:
         try:
-            return self._service.create_post(post)
+            return self._service.create_post(post, author_id)
         except UnknownCategoryError as error:
             raise HTTPException(
                 status_code=422,
@@ -48,9 +47,4 @@ class PostsController:
             raise HTTPException(
                 status_code=422,
                 detail="Unknown author ID",
-            ) from error
-        except AuthorNameMismatchError as error:
-            raise HTTPException(
-                status_code=422,
-                detail="authorName does not match authorId",
             ) from error

@@ -12,7 +12,7 @@ from app.infrastructure.database.models import Author, Category, Post
 from app.infrastructure.database.session import SessionLocal
 
 
-DATA_FILE = Path(__file__).resolve().parents[3] / "data.json"
+DATA_FILE = Path(__file__).resolve().with_name("seed_data.json")
 
 
 def _load_data() -> dict[str, Any]:
@@ -59,7 +59,6 @@ def seed_database() -> None:
                 author = Author(
                     name=author_data["name"],
                     role=UserRole.AUTHOR,
-                    category=None,
                     username=author_data["name"].lower().replace(" ", "."),
                     password_hash=hash_password("ChangeMe123!"),
                     status=AccountStatus.APPROVED,

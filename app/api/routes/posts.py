@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.api.dependencies import get_posts_controller
+from app.api.dependencies import get_current_author, get_posts_controller
 from app.controllers.posts_controller import PostsController
+from app.infrastructure.database.models import Author
 from app.schemas import PostCreate, PostPage, PostRead
 
 router = APIRouter(prefix="/posts", tags=["posts"])
@@ -51,9 +52,18 @@ def list_posts(
     )
 
 
-@router.post("", response_model=PostRead, status_code=201)
+@router.post(
+    "",
+    response_model=PostRead,
+    status_code=201,
+    responses={
+        401: {"description": "Authentication is required."},
+        403: {"description": "An approved Author account is required."},
+    },
+)
 def create_post(
     post: PostCreate,
     controller: PostsController = Depends(get_posts_controller),
+    current_author: Author = Depends(get_current_author),
 ) -> PostRead:
-    return controller.create_post(post)
+    return controller.create_post(post, author_id=current_author.id)

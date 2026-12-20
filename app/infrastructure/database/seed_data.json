@@ -1,0 +1,93 @@
+  {
+    "Category": [
+      ["CSS", "React", "Testing", "TypeScript"]
+    ],
+    "Author": [
+      {"id": 1, "name": "Emily Johnson", "role": "Frontend developer"},
+      {"id": 2, "name": "Michael Williams", "role": "Full-stack developer"},
+      {"id": 3, "name": "Sophia Brown", "role": "QA engineer"},
+      {"id": 4, "name": "James Davis", "role": "Tech lead"}
+    ],
+    "posts": [
+      {
+        "id": 1,
+        "title": "Why I switched to CSS Grid",
+        "category": "CSS",
+        "authorId": 1,
+        "createdAt": "2026-12-14T09:00:00Z",
+        "body": "Grid made our dashboard layouts simpler and removed unnecessary wrapper elements."
+      },
+      {
+        "id": 2,
+        "title": "A beginner's guide to Server Components",
+        "category": "React",
+        "authorId": 2,
+        "createdAt": "2026-12-12T09:00:00Z",
+        "body": "Server Components let React render data-backed UI on the server before it reaches the browser."
+      },
+      {
+        "id": 3,
+        "title": "Testing forms the way users use them",
+        "category": "Testing",
+        "authorId": 3,
+        "createdAt": "2026-12-10T09:00:00Z",
+        "body": "Find fields by their labels, enter values as a user would, and verify visible feedback."
+      },
+      {
+        "id": 4,
+        "title": "Tips for readable TypeScript",
+        "category": "TypeScript",
+        "authorId": 4,
+        "createdAt": "2026-12-08T09:00:00Z",
+        "body": "Use meaningful names, discriminated unions, and inference to keep TypeScript code clear."
+      },
+      {
+        "id": 5,
+        "title": "Accessible modals from scratch",
+        "category": "React",
+        "authorId": 3,
+        "createdAt": "2026-12-04T09:00:00Z",
+        "body": "Move focus into a modal, keep it within the dialog, and restore it when the dialog closes."
+      },
+      {
+        "id": 6,
+        "title": "Why your images make the page jump",
+        "category": "CSS",
+        "authorId": 1,
+        "createdAt": "2026-11-24T09:00:00Z",
+        "body": "Reserve image space with dimensions or aspect ratios to prevent layout shifts."
+      },
+      {
+        "id": 7,
+        "title": "Splitting a big component the right way",
+        "category": "React",
+        "authorId": 2,
+        "createdAt": "2026-11-22T09:00:00Z",
+        "body": "Extract components around clear responsibilities and keep state close to where it is used."
+      },
+      {
+        "id": 8,
+        "title": "Mocking fetch without losing your mind",
+        "category": "Testing",
+        "authorId": 3,
+        "createdAt": "2026-11-20T09:00:00Z",
+        "body": "Mock at the network boundary so tests exercise the same request code as the application."
+      },
+      {
+        "id": 9,
+        "title": "Generics explained with real examples",
+        "category": "TypeScript",
+        "authorId": 4,
+        "createdAt": "2026-11-18T09:00:00Z",
+        "body": "Generics preserve the relationship between input and output types in reusable functions."
+      },
+      {
+        "id": 10,
+        "title": "Container queries in practice",
+        "category": "CSS",
+        "authorId": 1,
+        "createdAt": "2026-11-16T09:00:00Z",
+        "body": "Container queries let components adapt to their available space instead of the viewport."
+      }
+    ]
+  }

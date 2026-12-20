@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_current_account, get_db
 from app.core.enums import AccountStatus, UserRole
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.models import Author, Category
@@ -18,8 +18,8 @@ class TestSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
-settings = TestSettings()
-engine = create_engine(settings.test_database_url)
+test_settings = TestSettings()
+engine = create_engine(test_settings.test_database_url)
 
 TestingSessionLocal = sessionmaker(
     bind=engine,
@@ -71,7 +71,13 @@ def client(session):
     def get_session_override():
         yield session
 
+    def get_current_author_override():
+        author = session.get(Author, 1)
+        assert author is not None
+        return author
+
     app.dependency_overrides[get_db] = get_session_override
+    app.dependency_overrides[get_current_account] = get_current_author_override
 
     try:
         with TestClient(app) as test_client:
