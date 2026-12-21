@@ -35,6 +35,11 @@ class Author(Base):
         nullable=False,
         default=AccountStatus.PENDING,
     )
+    session_version: Mapped[int] = mapped_column(
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
     posts: Mapped[list["Post"]] = relationship(
         "Post",
         back_populates="author",

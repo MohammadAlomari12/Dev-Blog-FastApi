@@ -1,5 +1,4 @@
 from app.exceptions import (
-    AuthorNameMismatchError,
     PostNotFoundError,
     UnknownAuthorError,
     UnknownCategoryError,
@@ -69,7 +68,7 @@ class PostsService:
             total_pages=(total + page_size - 1) // page_size,
         )
 
-    def create_post(self, post: PostCreate) -> PostRead:
+    def create_post(self, post: PostCreate, author_id: int) -> PostRead:
         category = next(
             (
                 item
@@ -81,17 +80,14 @@ class PostsService:
         if category is None:
             raise UnknownCategoryError
 
-        author_result = self._author_repository.get_author_by_id(post.author_id)
+        author_result = self._author_repository.get_author_by_id(author_id)
         if author_result is None:
             raise UnknownAuthorError
-        author, _ = author_result
-        if post.author_name is not None and post.author_name != author.name:
-            raise AuthorNameMismatchError
 
         created_post = self._post_repository.create_post(
             title=post.title,
             body=post.body,
-            author_id=post.author_id,
+            author_id=author_id,
             category=category,
             cover_image=post.cover_image,
         )

@@ -1,0 +1,90 @@
+from app.core.enums import AccountStatus
+from app.infrastructure.database.models import Author, User
+from app.infrastructure.database.repositories.auth_repository import AuthRepository
+from app.schemas import AccountType, ModerationAccountRead, UserRead
+
+
+class AccountsService:
+    def __init__(self, auth_repository: AuthRepository) -> None:
+        self.auth_repository = auth_repository
+
+    def list_users(self) -> list[UserRead]:
+        return [
+            self._to_user_read(user)
+            for user in self.auth_repository.get_users()
+        ]
+
+    def list_accounts(self) -> list[ModerationAccountRead]:
+        user_accounts = [
+            self._to_moderation_read("user", user)
+            for user in self.auth_repository.get_users()
+        ]
+        author_accounts = [
+            self._to_moderation_read("author", author)
+            for author in self.auth_repository.get_authors()
+        ]
+        return user_accounts + author_accounts
+
+    def approve_user(self, username: str) -> None:
+        self._moderate_account("user", username, AccountStatus.APPROVED)
+
+    def reject_user(self, username: str) -> None:
+        self._moderate_account("user", username, AccountStatus.REJECTED)
+
+    def delete_user(self, username: str) -> None:
+        self._moderate_account("user", username, AccountStatus.DELETED)
+
+    def moderate_account(
+        self,
+        account_type: AccountType,
+        username: str,
+        status: AccountStatus,
+    ) -> None:
+        self._moderate_account(account_type, username, status)
+
+    def _moderate_account(
+        self,
+        account_type: AccountType,
+        username: str,
+        status: AccountStatus,
+    ) -> None:
+        if account_type == "user":
+            account = self.auth_repository.get_user_by_username(username)
+        else:
+            account = self.auth_repository.get_author_by_username(username)
+
+        if account is None:
+            raise ValueError(f"{account_type.title()} not found")
+        if status in {AccountStatus.APPROVED, AccountStatus.REJECTED}:
+            if account.status != AccountStatus.PENDING:
+                raise PermissionError("Only pending accounts can be moderated")
+        elif account.status == AccountStatus.DELETED:
+            raise PermissionError("Account is already deleted")
+
+        if isinstance(account, User):
+            self.auth_repository.update_user_status(account, status)
+        else:
+            self.auth_repository.update_author_status(account, status)
+
+    @staticmethod
+    def _to_user_read(user: User) -> UserRead:
+        return UserRead(
+            id=user.id,
+            name=user.name,
+            role=user.role.value,
+            status=user.status.value,
+            username=user.username,
+        )
+
+    @staticmethod
+    def _to_moderation_read(
+        account_type: AccountType,
+        account: User | Author,
+    ) -> ModerationAccountRead:
+        return ModerationAccountRead(
+            account_type=account_type,
+            id=account.id,
+            username=account.username,
+            display_name=account.name,
+            status=account.status.value,
+        )

@@ -5,10 +5,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_current_account, get_current_admin, get_db
 from app.core.enums import AccountStatus, UserRole
 from app.infrastructure.database.base import Base
-from app.infrastructure.database.models import Author, Category
+from app.infrastructure.database.models import Admin, Author, Category
 from app.main import app
 
 
@@ -18,8 +18,8 @@ class TestSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
-settings = TestSettings()
-engine = create_engine(settings.test_database_url)
+test_settings = TestSettings()
+engine = create_engine(test_settings.test_database_url)
 
 TestingSessionLocal = sessionmaker(
     bind=engine,
@@ -39,6 +39,16 @@ def setup_database():
                 name="Test Author",
                 role=UserRole.AUTHOR,
                 username="test.author",
+                password_hash="not-a-real-hash",
+                status=AccountStatus.APPROVED,
+            )
+        )
+        session.add(
+            Admin(
+                id=2,
+                name="Test Admin",
+                role=UserRole.ADMIN,
+                username="test.admin",
                 password_hash="not-a-real-hash",
                 status=AccountStatus.APPROVED,
             )
@@ -71,7 +81,19 @@ def client(session):
     def get_session_override():
         yield session
 
+    def get_current_author_override():
+        author = session.get(Author, 1)
+        assert author is not None
+        return author
+
+    def get_current_admin_override():
+        admin = session.get(Admin, 2)
+        assert admin is not None
+        return admin
+
     app.dependency_overrides[get_db] = get_session_override
+    app.dependency_overrides[get_current_account] = get_current_author_override
+    app.dependency_overrides[get_current_admin] = get_current_admin_override
 
     try:
         with TestClient(app) as test_client:
