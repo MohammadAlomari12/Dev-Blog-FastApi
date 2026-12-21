@@ -3,19 +3,23 @@ __pycache__/
 *.log
 *.md
 
+.git/
+.gitignore
+.github/
+
+.env
+.env.*
+
+secrets/
+backups/
+tests/
+**/tests/
+scripts/
+ops/
+
 .venv/
 venv/
 env/
 
 .pytest_cache/
 .mypy_cache/
-
-.git/
-.gitignore
-
-.env
-.env.*
-
-! .env.example
-
-tests/__pycache__/

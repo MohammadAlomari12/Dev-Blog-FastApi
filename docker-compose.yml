@@ -22,6 +22,13 @@ services:
     networks:
       - devblog-network
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop:
+     - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
 
   # Development PostgreSQL
   db:
@@ -40,6 +47,8 @@ services:
     networks:
       - devblog-network
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
