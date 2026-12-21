@@ -8,20 +8,22 @@
 - User registrations are stored as `User` records. Author registrations are
   stored as pending `Author` records; approving one activates that same record.
   Approving a User never creates or promotes an Author.
-- `GET /auth/users` remains User-only. Author dashboards should use
-  `GET /auth/accounts`, which returns `account_type`, `id`, `username`,
+- `GET /accounts/users` remains User-only. Author dashboards should use
+  `GET /accounts`, which returns `account_type`, `id`, `username`,
   `display_name`, and `status` for both account models.
 - Authenticated clients can query `GET /auth/capabilities`; it returns
   `{"can_create_post": true}` for approved Authors and `false` for approved
   Users. Unauthenticated requests receive `401`.
 - Combined moderation actions use
-  `/auth/accounts/{account_type}/{username}/approve`,
-  `/auth/accounts/{account_type}/{username}/reject`, and
-  `DELETE /auth/accounts/{account_type}/{username}`. A username must be unique
+  `/accounts/{account_type}/{username}/approve`,
+  `/accounts/{account_type}/{username}/reject`, and
+  `DELETE /accounts/{account_type}/{username}`. A username must be unique
   across both account tables.
-- Every approved Author can access the dashboard and moderate User and Author
-  accounts. Normal Users and pending/rejected Authors cannot moderate accounts.
-  There is no separate admin role or configured admin account.
+- Only an approved Admin can moderate User and Author accounts. Normal Users
+  and Authors cannot access account-management endpoints.
+- Admin accounts authenticate through the same `/auth/login` endpoint and use
+  the same cookie/Bearer token session validation as other accounts. Admin
+  registration remains unavailable; create the initial Admin separately.
 - Login returns `204 No Content` and sets an HttpOnly `access_token` cookie
   (`Path=/`, `SameSite=Lax`). The Next.js server should forward the backend's
   `Set-Cookie` header on login and logout, and forward the cookie to FastAPI on

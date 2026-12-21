@@ -1,7 +1,6 @@
 from fastapi import HTTPException
 
-from app.core.enums import AccountStatus, UserRole
-from app.schemas import AccountType, ModerationAccountRead, UserRead
+from app.core.enums import UserRole
 from app.services.auth import AuthService
 
 
@@ -48,37 +47,3 @@ class AuthController:
 
     def logout(self, token: str | None) -> None:
         self.auth_service.logout(token)
-
-    def list_users(self) -> list[UserRead]:
-        return self.auth_service.list_users()
-
-    def list_accounts(self) -> list[ModerationAccountRead]:
-        return self.auth_service.list_accounts()
-
-    def approve_user(self, username: str) -> None:
-        self.moderate_account("user", username, AccountStatus.APPROVED)
-
-    def reject_user(self, username: str) -> None:
-        self.moderate_account("user", username, AccountStatus.REJECTED)
-
-    def delete_user(self, username: str) -> None:
-        self.moderate_account("user", username, AccountStatus.DELETED)
-
-    def moderate_account(
-        self,
-        account_type: AccountType,
-        username: str,
-        status: AccountStatus,
-    ) -> None:
-        try:
-            self.auth_service.moderate_account(account_type, username, status)
-        except PermissionError as error:
-            raise HTTPException(
-                status_code=409,
-                detail=str(error),
-            ) from error
-        except ValueError as error:
-            raise HTTPException(
-                status_code=404,
-                detail=str(error),
-            ) from error

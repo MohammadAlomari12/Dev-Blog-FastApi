@@ -1,6 +1,9 @@
 from typing import Annotated
 
 from app.services.auth import AuthService
+from app.services.accounts_service import AccountsService
+from app.services.admin_service import AdminService
+from app.controllers.admin_controller import AdminController
 from app.controllers.auth_controller import AuthController
 
 from fastapi import Depends, HTTPException, status
@@ -12,7 +15,7 @@ from jose import JWTError, jwt
 from app.core.config import settings
 from app.core.security import ACCESS_TOKEN_COOKIE_NAME
 from app.infrastructure.database.session import SessionLocal
-from app.infrastructure.database.models import Author, User
+from app.infrastructure.database.models import Admin, Author, User
 from app.infrastructure.database.repositories.auth_repository import AuthRepository
 from app.infrastructure.database.repositories.post_repository import PostRepository
 from app.infrastructure.database.repositories.category_repository import CategoryRepository
@@ -46,6 +49,21 @@ def get_auth_service(
     return AuthService(AuthRepository(db))
 
 
+def get_accounts_service(
+    db: Annotated[Session, Depends(get_db)],
+) -> AccountsService:
+    return AccountsService(AuthRepository(db))
+
+
+def get_admin_service(
+    accounts_service: Annotated[
+        AccountsService,
+        Depends(get_accounts_service),
+    ],
+) -> AdminService:
+    return AdminService(accounts_service)
+
+
 # --------------------------------------------------
 # Authentication dependency
 # --------------------------------------------------
@@ -66,7 +84,7 @@ def get_current_account(
     ],
     cookie_token: Annotated[str | None, Depends(cookie_scheme)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
-) -> User | Author:
+) -> User | Author | Admin:
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -106,12 +124,23 @@ def get_current_account(
 
 
 def get_current_author(
-    account: Annotated[User | Author, Depends(get_current_account)],
+    account: Annotated[User | Author | Admin, Depends(get_current_account)],
 ) -> Author:
     if not isinstance(account, Author):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="An approved Author account is required",
+        )
+    return account
+
+
+def get_current_admin(
+    account: Annotated[User | Author | Admin, Depends(get_current_account)],
+) -> Admin:
+    if not isinstance(account, Admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="An approved Admin account is required",
         )
     return account
 
@@ -137,6 +166,16 @@ def get_auth_controller(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> AuthController:
     return AuthController(auth_service)
+
+
+def get_admin_controller(
+    admin_service: Annotated[
+        AdminService,
+        Depends(get_admin_service),
+    ],
+) -> AdminController:
+    return AdminController(admin_service)
+
 
 def get_authors_controller(
     db: Annotated[Session, Depends(get_db)],

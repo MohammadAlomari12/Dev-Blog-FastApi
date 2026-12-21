@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.enums import AccountStatus, UserRole
-from app.infrastructure.database.models import Author, User
+from app.infrastructure.database.models import Admin, Author, User
 
 
 class AuthRepository:
@@ -13,21 +13,28 @@ class AuthRepository:
         statement = select(Author).where(Author.username == username)
         return self._session.scalar(statement)
 
+    def get_admin_by_username(self, username: str) -> Admin | None:
+        statement = select(Admin).where(Admin.username == username)
+        return self._session.scalar(statement)
+
     def get_user_by_username(self, username: str) -> User | None:
         statement = select(User).where(User.username == username)
         return self._session.scalar(statement)
 
-    def get_account_by_username(self, username: str) -> User | Author | None:
+    def get_account_by_username(self, username: str) -> User | Author | Admin | None:
         user = self.get_user_by_username(username)
         author = self.get_author_by_username(username)
-        if (user is None) == (author is None):
+        admin = self.get_admin_by_username(username)
+        accounts = [account for account in (user, author, admin) if account]
+        if len(accounts) != 1:
             return None
-        return user if user is not None else author
+        return accounts[0]
 
     def username_exists(self, username: str) -> bool:
         return (
             self.get_user_by_username(username) is not None
             or self.get_author_by_username(username) is not None
+            or self.get_admin_by_username(username) is not None
         )
 
     def get_users(self) -> list[User]:
@@ -81,6 +88,6 @@ class AuthRepository:
         self._session.commit()
         return author
 
-    def increment_session_version(self, account: User | Author) -> None:
+    def increment_session_version(self, account: User | Author | Admin) -> None:
         account.session_version += 1
         self._session.commit()

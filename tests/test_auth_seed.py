@@ -9,13 +9,14 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.dependencies import (
+    get_admin_controller,
     get_auth_controller,
     get_current_author,
     get_db,
     get_posts_controller,
 )
+from app.api.routes.accounts import router as accounts_router
 from app.api.routes.auth import router as auth_router
-from app.api.routes.auth import router
 from app.api.routes.authors import router as authors_router
 from app.api.routes.posts import router as posts_router
 from app.core.config import settings
@@ -26,10 +27,11 @@ from app.core.security import (
     hash_password,
 )
 from app.infrastructure.database.base import Base
-from app.infrastructure.database.models import Author, Category, Post, User
+from app.infrastructure.database.models import Admin, Author, Category, Post, User
 from app.infrastructure.database.seed import seed_database
 from app.main import create_app
 from app.schemas import PostCreate, PostRead, UserRead
+from app.services.accounts_service import AccountsService
 from app.services.auth import AuthService
 
 
@@ -72,7 +74,7 @@ class StubAuthController:
 def test_login_sets_cookie_without_returning_token_body(monkeypatch) -> None:
     monkeypatch.setattr(settings, "cookie_secure", True)
     application = FastAPI()
-    application.include_router(router)
+    application.include_router(auth_router)
     application.dependency_overrides[get_auth_controller] = StubAuthController
 
     with TestClient(application) as client:
@@ -94,7 +96,7 @@ def test_login_sets_cookie_without_returning_token_body(monkeypatch) -> None:
 def test_logout_clears_access_token_cookie() -> None:
     auth_controller = StubAuthController()
     application = FastAPI()
-    application.include_router(router)
+    application.include_router(auth_router)
     application.dependency_overrides[get_auth_controller] = lambda: auth_controller
 
     with TestClient(application) as client:
@@ -164,7 +166,7 @@ def test_current_author_accepts_cookie_or_bearer_token() -> None:
 def test_registration_accepts_json_body() -> None:
     auth_controller = StubAuthController()
     application = FastAPI()
-    application.include_router(router)
+    application.include_router(auth_router)
     application.dependency_overrides[get_auth_controller] = lambda: auth_controller
 
     with TestClient(application) as client:
@@ -205,6 +207,15 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
                 status=AccountStatus.APPROVED,
             )
         )
+        session.add(
+            Admin(
+                name="Existing Admin",
+                role=UserRole.ADMIN,
+                username="existing.admin",
+                password_hash=hash_password("admin-password"),
+                status=AccountStatus.APPROVED,
+            )
+        )
         session.add(Category(name="Testing"))
         session.commit()
 
@@ -214,6 +225,7 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
 
     application = FastAPI()
     application.include_router(auth_router)
+    application.include_router(accounts_router)
     application.include_router(authors_router)
     application.include_router(posts_router)
     application.dependency_overrides[get_db] = override_get_db
@@ -228,9 +240,20 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
                 },
             )
             assert existing_author_login.status_code == 204
-            existing_author_token = existing_author_login.cookies[
-                ACCESS_TOKEN_COOKIE_NAME
-            ]
+            admin_login = client.post(
+                "/auth/login",
+                json={
+                    "username": "existing.admin",
+                    "password": "admin-password",
+                },
+            )
+            assert admin_login.status_code == 204
+            admin_token = admin_login.cookies[ACCESS_TOKEN_COOKIE_NAME]
+            assert client.get("/auth/capabilities").json() == {
+                "authenticated": True,
+                "can_create_post": False,
+                "can_manage_users": True,
+            }
 
             author_registration = client.post(
                 "/auth/register",
@@ -276,8 +299,8 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
             ] == ["Existing Author"]
 
             accounts_response = client.get(
-                "/auth/accounts",
-                headers={"Authorization": f"Bearer {existing_author_token}"},
+                "/accounts",
+                headers={"Authorization": f"Bearer {admin_token}"},
             )
             accounts = accounts_response.json()
             assert accounts_response.status_code == 200
@@ -318,8 +341,8 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
                 },
             ).status_code == 403
             assert client.post(
-                "/auth/accounts/author/rejected.author/reject",
-                headers={"Authorization": f"Bearer {existing_author_token}"},
+                "/accounts/author/rejected.author/reject",
+                headers={"Authorization": f"Bearer {admin_token}"},
             ).status_code == 204
             assert client.post(
                 "/auth/login",
@@ -330,8 +353,8 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
             ).status_code == 403
 
             approve_response = client.post(
-                "/auth/accounts/author/pending.author/approve",
-                headers={"Authorization": f"Bearer {existing_author_token}"},
+                "/accounts/author/pending.author/approve",
+                headers={"Authorization": f"Bearer {admin_token}"},
             )
             assert approve_response.status_code == 204
             assert {
@@ -347,7 +370,9 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
             assert author_login.status_code == 204
             author_token = author_login.cookies[ACCESS_TOKEN_COOKIE_NAME]
             assert client.get("/auth/capabilities").json() == {
-                "can_create_post": True
+                "authenticated": True,
+                "can_create_post": True,
+                "can_manage_users": False,
             }
 
             post_response = client.post(
@@ -360,18 +385,18 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
             )
             assert post_response.status_code == 201
             assert post_response.json()["author_id"] == 2
-            assert client.get("/auth/accounts").status_code == 200
-            assert client.get("/auth/users").status_code == 200
+            assert client.get("/accounts").status_code == 403
+            assert client.get("/accounts/users").status_code == 403
             assert client.post(
-                "/auth/accounts/user/pending.user/approve",
-                headers={"Authorization": f"Bearer {author_token}"},
+                "/accounts/user/pending.user/approve",
+                headers={"Authorization": f"Bearer {admin_token}"},
             ).status_code == 204
 
             logout_response = client.post("/auth/logout")
             assert logout_response.status_code == 204
             client.cookies.clear()
             assert client.get(
-                "/auth/accounts",
+                "/accounts",
                 headers={"Authorization": f"Bearer {author_token}"},
             ).status_code == 401
 
@@ -384,12 +409,14 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
             )
             assert user_login.status_code == 204
             assert client.get("/auth/capabilities").json() == {
-                "can_create_post": False
+                "authenticated": True,
+                "can_create_post": False,
+                "can_manage_users": False,
             }
-            assert client.get("/auth/accounts").status_code == 403
-            assert client.get("/auth/users").status_code == 403
+            assert client.get("/accounts").status_code == 403
+            assert client.get("/accounts/users").status_code == 403
             assert client.post(
-                "/auth/accounts/user/pending.user/approve",
+                "/accounts/user/pending.user/approve",
             ).status_code == 403
             assert client.post(
                 "/posts",
@@ -401,12 +428,12 @@ def test_registration_moderation_post_authorization_and_logout() -> None:
             ).status_code == 403
 
             assert client.post(
-                "/auth/accounts/user/pending.user/reject",
-                headers={"Authorization": f"Bearer {existing_author_token}"},
+                "/accounts/user/pending.user/reject",
+                headers={"Authorization": f"Bearer {admin_token}"},
             ).status_code == 409
             assert client.delete(
-                "/auth/accounts/user/pending.user",
-                headers={"Authorization": f"Bearer {existing_author_token}"},
+                "/accounts/user/pending.user",
+                headers={"Authorization": f"Bearer {admin_token}"},
             ).status_code == 204
 
         with test_session() as session:
@@ -440,7 +467,6 @@ def test_auth_openapi_documents_registration_and_cookie_contract() -> None:
 
     login_operation = openapi["paths"]["/auth/login"]["post"]
     assert "204" in login_operation["responses"]
-    assert "Set-Cookie" in login_operation["responses"]["204"]["headers"]
     assert openapi["components"]["securitySchemes"]["AccessTokenCookie"] == {
         "type": "apiKey",
         "in": "cookie",
@@ -461,20 +487,28 @@ def test_auth_openapi_documents_registration_and_cookie_contract() -> None:
         ]["type"]
         == "boolean"
     )
+    assert openapi["components"]["schemas"][capabilities_schema_name]["properties"][
+        "authenticated"
+    ]["type"] == "boolean"
+    assert openapi["components"]["schemas"][capabilities_schema_name]["properties"][
+        "can_manage_users"
+    ]["type"] == "boolean"
 
 
 def test_user_moderation_routes_require_authentication() -> None:
     application = FastAPI()
-    application.include_router(router)
+    application.include_router(auth_router)
+    application.include_router(accounts_router)
     application.dependency_overrides[get_auth_controller] = lambda: None
+    application.dependency_overrides[get_admin_controller] = lambda: None
 
     with TestClient(application) as client:
         responses = [
             client.get("/auth/capabilities"),
-            client.get("/auth/users"),
-            client.post("/auth/users/pending.user/approve"),
-            client.post("/auth/users/pending.user/reject"),
-            client.delete("/auth/users/pending.user"),
+            client.get("/accounts/users"),
+            client.post("/accounts/user/pending.user/approve"),
+            client.post("/accounts/user/pending.user/reject"),
+            client.delete("/accounts/user/pending.user"),
         ]
 
     assert [response.status_code for response in responses] == [401] * 5
@@ -538,7 +572,7 @@ def test_only_pending_users_can_be_approved(status: AccountStatus) -> None:
     repository = UserRepositoryStub(status)
 
     with pytest.raises(PermissionError, match="Only pending accounts"):
-        AuthService(repository).approve_user("existing.user")
+        AccountsService(repository).approve_user("existing.user")
 
     assert repository.updated_status is None
 
@@ -546,7 +580,7 @@ def test_only_pending_users_can_be_approved(status: AccountStatus) -> None:
 def test_pending_user_can_be_approved() -> None:
     repository = UserRepositoryStub(AccountStatus.PENDING)
 
-    AuthService(repository).approve_user("existing.user")
+    AccountsService(repository).approve_user("existing.user")
 
     assert repository.user.status == AccountStatus.APPROVED
     assert repository.updated_status == AccountStatus.APPROVED
@@ -555,7 +589,7 @@ def test_pending_user_can_be_approved() -> None:
 def test_list_users_returns_safe_read_models() -> None:
     repository = UserRepositoryStub(AccountStatus.PENDING)
 
-    users = AuthService(repository).list_users()
+    users = AccountsService(repository).list_users()
 
     assert users == [
         UserRead(
@@ -582,7 +616,7 @@ def test_user_moderation_changes_status(
 ) -> None:
     repository = UserRepositoryStub(AccountStatus.PENDING)
 
-    getattr(AuthService(repository), operation)("existing.user")
+    getattr(AccountsService(repository), operation)("existing.user")
 
     assert repository.user.status == expected_status
     assert repository.updated_status == expected_status

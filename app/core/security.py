@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta,timezone
 from jose import JWTError, jwt
 from pwdlib import PasswordHash
+from pwdlib.hashers.argon2 import Argon2Hasher
 from app.core.config import settings
 
 ACCESS_TOKEN_COOKIE_NAME = "access_token"
 
-password_hasher = PasswordHash.recommended()
+password_hasher = PasswordHash((Argon2Hasher(),))
 
 def hash_password(password: str) -> str:
     return password_hasher.hash(password)

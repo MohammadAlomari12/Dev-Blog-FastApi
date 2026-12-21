@@ -78,7 +78,9 @@ class ModerationAccountRead(BaseModel):
 
 
 class AccountCapabilities(BaseModel):
+    authenticated: bool
     can_create_post: bool
+    can_manage_users: bool
 
 
 class RegisterRequest(BaseModel):
